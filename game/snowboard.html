@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>스노우보드</title>
+<meta name="claude:search" content="나무와 바위를 피하며 끝없는 설원을 내려가는 스노우보드 게임입니다. 좌우로 움직이고 점프하며 코인을 모으고, 깃발 사이를 통과하고, 점프대에서 회전해 보너스 점수를 얻습니다. 하늘색 설원 위에 카툰풍 보더와 나무가 그려지고 점수, 목숨, 최고 기록이 표시됩니다. Endless runner, skiing game.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 밝고 장난스러운 오락실 미니게임
+   IDEA: 위에서 내려다본 스키장 슬로프
+   PICTURE: 설원 캔버스 자체, 보더·나무·바위는 캔버스로 그린 캐릭터
+   COLOUR and TYPE: 설원 하늘색 지배, 흰색 보조, 노랑 강조 / Jua
+   LAYOUT: 작은 제목과 점수판 위, 슬로프가 화면 대부분, 아래에 조작 버튼 */
+:root{color-scheme:light dark;
+ --ink:light-dark(#0d3150,#e6f6ff);--card:light-dark(#fff8e8,#1c3a57);--acc:#ffcc1a;--bad:#e8452c;
+ --snow:light-dark(#dff3ff,#16324d);--snow2:light-dark(#9fd3f5,#0d2136)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;font:17px/1.4 "Jua",system-ui,sans-serif;color:var(--ink);overflow-x:clip;
+ -webkit-tap-highlight-color:transparent;user-select:none;background:linear-gradient(var(--snow2),var(--snow));
+ display:flex;flex-direction:column;align-items:center;padding-bottom:18px}
+header{width:min(640px,94vw);padding:16px 0 10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:clamp(30px,7vw,44px);line-height:1.05;font-weight:400}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.st{background:var(--card);border:3px solid rgba(0,0,0,.3);border-radius:14px;padding:4px 12px;text-align:center;min-width:68px;box-shadow:0 4px 0 rgba(0,0,0,.3)}
+.st small{display:block;font-size:13px;opacity:.75}.st b{font-weight:400;font-size:22px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hearts{letter-spacing:2px;color:var(--bad)}
+.slope{position:relative;width:min(640px,94vw);height:max(420px,calc(100vh - 230px));border-radius:24px;overflow:hidden;
+ box-shadow:0 10px 0 light-dark(#6aa9d4,#071423),0 18px 30px rgba(0,0,0,.25);border:4px solid light-dark(#fff,#2a4d6e);touch-action:none}
+.slope canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(10,30,50,.6);z-index:5;text-align:center;color:#fff;padding:20px}
+.ov[hidden]{display:none}
+.ov h2{margin:0 0 6px;font-weight:400;font-size:clamp(30px,8vw,46px);line-height:1.05}
+.ov p{margin:4px 0;font-size:17px}
+.btn{font:inherit;font-size:22px;min-height:52px;padding:8px 32px;border-radius:16px;border:0;background:var(--acc);color:#3a2410;cursor:pointer;box-shadow:0 5px 0 #c99500;margin-top:10px}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #c99500}
+.btn:focus-visible,.pad button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.pad{display:flex;gap:10px;width:min(640px,94vw);margin-top:14px}
+.pad button{flex:1;font:inherit;font-size:20px;min-height:60px;border-radius:16px;border:3px solid light-dark(#6aa9d4,#2a4d6e);background:light-dark(#fff,#1c3a57);color:inherit;cursor:pointer;touch-action:none;box-shadow:0 4px 0 light-dark(#6aa9d4,#071423)}
+.pad button:active,.pad button.on{transform:translateY(3px);box-shadow:0 1px 0 light-dark(#6aa9d4,#071423)}
+.pad .jmp{flex:1.3;background:var(--acc);color:#3a2410;border-color:#c99500}
+.hint{font-size:14px;text-align:center;padding:10px 12px 0;opacity:.85}
+</style>
+</head>
+<body>
+<header>
+ <h1>스노우보드</h1>
+ <div class="stats">
+  <div class="st"><small>점수</small><b id="s-score">0</b></div>
+  <div class="st"><small>목숨</small><b id="s-hearts" class="hearts">♥♥♥</b></div>
+  <div class="st"><small>최고</small><b id="s-best">0</b></div>
+ </div>
+</header>
+<div class="slope" id="s-slope">
+ <canvas id="s-cv"></canvas>
+ <div class="ov" id="s-ov"><div>
+  <h2 id="s-ovT">스노우보드</h2>
+  <p id="s-ovP">나무와 바위를 피해서 최대한 멀리 내려가세요!</p>
+  <p style="font-size:15px;opacity:.9">코인 +10 · 깃발 사이 통과 +25 · 점프대에서 회전하면 +50</p>
+  <button class="btn" id="s-start">출발!</button>
+ </div></div>
+</div>
+<div class="pad">
+ <button id="s-l" aria-label="왼쪽">◀ 왼쪽</button>
+ <button id="s-j" class="jmp" aria-label="점프">점프</button>
+ <button id="s-r" aria-label="오른쪽">오른쪽 ▶</button>
+</div>
+<p class="hint">←/→ 또는 A/D로 이동, 스페이스·↑로 점프</p>
+<script>
+{
+const $ = id => document.getElementById(id);
+const store = {
+ get(k,d){try{const v=localStorage.getItem(k);return v===null?d:+v}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+};
+let actx=null;
+function beep(f,d,type='square',v=.06){
+ try{
+  actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+  const o=actx.createOscillator(), g=actx.createGain();
+  o.type=type; o.frequency.value=f; g.gain.value=v;
+  g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime+d);
+  o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime+d);
+ }catch(e){}
+}
+
+const cv=$('s-cv'), ctx=cv.getContext('2d'), slope=$('s-slope');
+let W=300,H=400,dpr=1;
+let run=false,last=0;
+let px,vx,dir,keyL,keyR,btnL,btnR,z,vz,spin,spinRate,hearts,inv,shake,dist,bonus,speed,objs,trail,pops,nextSpawn,flakes,t;
+let best=store.get('snow-best',0);
+$('s-best').textContent=best;
+
+function size(){
+ const r=slope.getBoundingClientRect(); dpr=Math.min(2,window.devicePixelRatio||1);
+ W=Math.max(200,r.width); H=Math.max(300,r.height);
+ cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+const slopeRO=new ResizeObserver(size);
+slopeRO.observe(slope);
+function reset(){
+ px=W/2; vx=0; dir=0; z=0; vz=0; spin=0; spinRate=0; hearts=3; inv=0; shake=0; dist=0; bonus=0; speed=230;
+ objs=[]; trail=[]; pops=[]; nextSpawn=200; t=0;
+ flakes=flakes||Array.from({length:40},()=>({x:Math.random(),y:Math.random(),r:1+Math.random()*2.5,s:.3+Math.random()*.7}));
+}
+const py=()=>H*.3;
+const score=()=>Math.floor(dist/12)+bonus;
+function hud(){
+ $('s-score').textContent=score();
+ $('s-hearts').textContent='♥'.repeat(hearts)+'♡'.repeat(3-hearts);
+}
+function pop(txt,x,y,col){ pops.push({txt,x,y,t:0,col}); }
+function jump(power){ if(z>0||!run) return; vz=power; z=.01; spinRate= power>500 ? 7.6 : 0; spin=0; beep(power>500?700:500,.12,'triangle'); }
+function spawn(){
+ const r=Math.random(), x=30+Math.random()*(W-60), y=H+50;
+ if(r<.42) objs.push({k:'tree',x,y,s:.8+Math.random()*.5});
+ else if(r<.62) objs.push({k:'rock',x,y,s:.8+Math.random()*.5});
+ else if(r<.78){ const n=3+Math.floor(Math.random()*3); for(let i=0;i<n;i++) objs.push({k:'coin',x,y:y+i*34}); }
+ else if(r<.91){ const w=Math.max(90,140-dist/400); const gx=20+Math.random()*(W-w-40); objs.push({k:'gate',x:gx,y,w,done:false}); }
+ else objs.push({k:'ramp',x,y});
+ nextSpawn = 90+Math.random()*110 - Math.min(40,dist/600);
+}
+function hit(){
+ hearts--; inv=1.6; shake=.35; vx*=-.4; beep(120,.35,'sawtooth',.09); hud();
+ pop('쿵!',px,py()-30,'#e8452c');
+ if(hearts<=0) end();
+}
+function update(dt){
+ t+=dt;
+ speed=Math.min(640,230+dist*.015);
+ const mv=speed*dt; dist+=mv;
+ dir=((keyR||btnR)?1:0)-((keyL||btnL)?1:0);
+ vx+=(dir*380-vx)*Math.min(1,dt*7);
+ px=Math.max(18,Math.min(W-18,px+vx*dt));
+ if(z>0){
+  vz-=1500*dt; z+=vz*dt; spin+=spinRate*dt;
+  if(z<=0){ z=0; vz=0;
+   if(spinRate&&spin>=5.6){ bonus+=50; pop('회전 +50',px,py()-40,'#ff7a2f'); beep(990,.15); }
+   spinRate=0; spin=0; }
+ }
+ inv=Math.max(0,inv-dt); shake=Math.max(0,shake-dt);
+ nextSpawn-=mv; if(nextSpawn<=0) spawn();
+ const Y=py();
+ for(const o of objs){
+  o.y-=mv;
+  const dx=o.x-px, dy=o.y-Y;
+  if(o.k==='tree'&&z<14&&inv<=0&&Math.abs(dx)<16*o.s&&Math.abs(dy+6)<14) hit();
+  else if(o.k==='rock'&&z<10&&inv<=0&&Math.abs(dx)<18*o.s&&Math.abs(dy)<11*o.s) hit();
+  else if(o.k==='coin'&&!o.got&&Math.abs(dx)<22&&Math.abs(dy)<22){ o.got=true; bonus+=10; beep(1200,.08,'square',.04); pop('+10',o.x,o.y-20,'#c99500'); }
+  else if(o.k==='ramp'&&z===0&&Math.abs(dx)<30&&Math.abs(dy)<14){ jump(640); pop('점프!',px,Y-40,'#2d7fd6'); }
+  else if(o.k==='gate'&&!o.done&&o.y<Y){ o.done=true; if(px>o.x&&px<o.x+o.w){ bonus+=25; pop('통과 +25',px,Y-36,'#2f8a4a'); beep(780,.1,'triangle'); } }
+ }
+ objs=objs.filter(o=>o.y>-80&&!o.got);
+ for(const p of trail) if(p) p.y-=mv; // 점프 중에는 자국 대신 빈칸(null)
+ trail.push(z>0?null:{x:px,y:Y});
+ if(trail.length>160) trail.shift();
+ for(const p of pops) p.t+=dt;
+ pops=pops.filter(p=>p.t<.9);
+ hud();
+}
+function tree(o){
+ const s=o.s;ctx.save();ctx.translate(o.x,o.y);ctx.scale(s,s);
+ ctx.fillStyle='rgba(60,100,140,.22)';ctx.beginPath();ctx.ellipse(8,6,22,8,0,0,7);ctx.fill();
+ ctx.fillStyle='#6b4221';ctx.fillRect(-4,-4,8,10);
+ const g=['#1f6b3a','#2f8a4a','#3fa35a'];
+ [[-48,22],[-34,18],[-20,13]].forEach(([y,w],i)=>{ctx.fillStyle=g[i];ctx.beginPath();ctx.moveTo(0,y-14);ctx.lineTo(w,y+18);ctx.lineTo(-w,y+18);ctx.closePath();ctx.fill();});
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-62);ctx.lineTo(7,-50);ctx.lineTo(-7,-50);ctx.closePath();ctx.fill();
+ ctx.restore();
+}
+function rock(o){
+ ctx.save();ctx.translate(o.x,o.y);ctx.scale(o.s,o.s);
+ ctx.fillStyle='rgba(60,100,140,.22)';ctx.beginPath();ctx.ellipse(4,6,22,8,0,0,7);ctx.fill();
+ ctx.fillStyle='#7d8894';ctx.beginPath();ctx.moveTo(-20,6);ctx.lineTo(-14,-10);ctx.lineTo(2,-16);ctx.lineTo(18,-6);ctx.lineTo(20,6);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#a9b3bd';ctx.beginPath();ctx.moveTo(-14,-10);ctx.lineTo(2,-16);ctx.lineTo(4,-6);ctx.lineTo(-10,-2);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(0,-14,8,3,0,0,7);ctx.fill();
+ ctx.restore();
+}
+function coin(o){
+ const w=Math.abs(Math.cos(t*5+o.y*.05))*9+2;
+ ctx.fillStyle='#c99500';ctx.beginPath();ctx.ellipse(o.x,o.y,w+2,11,0,0,7);ctx.fill();
+ ctx.fillStyle='#ffcc1a';ctx.beginPath();ctx.ellipse(o.x,o.y,w,9,0,0,7);ctx.fill();
+ ctx.fillStyle='#fff6';ctx.fillRect(o.x-w/3,o.y-5,2,8);
+}
+function gate(o){
+ ctx.strokeStyle='rgba(90,140,190,.35)';ctx.setLineDash([6,8]);ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(o.x+o.w,o.y);ctx.stroke();ctx.setLineDash([]);
+ [[o.x,'#e8452c'],[o.x+o.w,'#2d7fd6']].forEach(([x,c])=>{
+  ctx.fillStyle='rgba(60,100,140,.25)';ctx.beginPath();ctx.ellipse(x+3,o.y+2,6,3,0,0,7);ctx.fill();
+  ctx.fillStyle='#333';ctx.fillRect(x-1.5,o.y-34,3,34);
+  ctx.fillStyle=o.done?'#bbb':c;ctx.beginPath();ctx.moveTo(x,o.y-34);ctx.lineTo(x+(x===o.x?-16:16),o.y-27);ctx.lineTo(x,o.y-20);ctx.closePath();ctx.fill();
+ });
+}
+function ramp(o){
+ ctx.save();ctx.translate(o.x,o.y);
+ ctx.fillStyle='rgba(60,100,140,.25)';ctx.fillRect(-30,8,60,8);
+ ctx.fillStyle='#7cc4f0';ctx.beginPath();ctx.moveTo(-30,14);ctx.lineTo(30,14);ctx.lineTo(24,-14);ctx.lineTo(-24,-14);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#fff';for(let i=-2;i<=2;i++)ctx.fillRect(i*10-2,-12,4,24);
+ ctx.fillStyle='#ff7a2f';ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(8,-16);ctx.lineTo(-8,-16);ctx.closePath();ctx.fill();
+ ctx.restore();
+}
+function rider(){
+ const Y=py();
+ if(inv>0&&Math.floor(inv*10)%2) return;
+ ctx.fillStyle='rgba(60,100,140,.25)';ctx.beginPath();ctx.ellipse(px+z*.25,Y+8+z*.35,24-z*.04,7,0,0,7);ctx.fill();
+ ctx.save();ctx.translate(px,Y-z*.6);const sc=1+z/260;ctx.scale(sc,sc);
+ ctx.rotate(spinRate?spin:Math.max(-.5,Math.min(.5,vx/700)));
+ ctx.fillStyle='#ff7a2f';ctx.beginPath();ctx.roundRect(-27,-6,54,12,6);ctx.fill();
+ ctx.fillStyle='#ffb380';ctx.fillRect(-20,-2,40,2);
+ ctx.fillStyle='#2d3e8f';ctx.beginPath();ctx.ellipse(0,0,10,13,0,0,7);ctx.fill();
+ ctx.fillStyle='#ffd2a6';ctx.beginPath();ctx.arc(0,-3,7,0,7);ctx.fill();
+ ctx.fillStyle='#e8452c';ctx.beginPath();ctx.arc(0,-5,7,Math.PI,0);ctx.fill();ctx.beginPath();ctx.arc(0,-13,3,0,7);ctx.fill();
+ ctx.fillStyle='#ffcc1a';ctx.fillRect(-6,-4,12,3);
+ ctx.restore();
+}
+function draw(){
+ ctx.save();
+ if(shake>0) ctx.translate((Math.random()-.5)*12*shake,(Math.random()-.5)*12*shake);
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#f4fbff');g.addColorStop(1,'#dcefff');
+ ctx.fillStyle=g;ctx.fillRect(-20,-20,W+40,H+40);
+ ctx.strokeStyle='rgba(120,170,215,.55)';ctx.lineWidth=2.5;ctx.lineCap='round';
+ for(const off of [-6,6]){ctx.beginPath();let on=false;
+  for(const p of trail){ if(!p){on=false;continue;} const x=p.x+off; on?ctx.lineTo(x,p.y):ctx.moveTo(x,p.y); on=true; }
+  ctx.stroke();}
+ const list=[...objs].sort((a,b)=>a.y-b.y), Y=py(); let drawn=false;
+ for(const o of list){
+  if(!drawn&&o.y>Y+4){rider();drawn=true;}
+  ({tree,rock,coin,gate,ramp})[o.k](o);
+ }
+ if(!drawn) rider();
+ ctx.textAlign='center';ctx.font='22px Jua, sans-serif';
+ for(const p of pops){ctx.globalAlpha=1-p.t/.9;ctx.lineWidth=4;ctx.strokeStyle='#fff';ctx.strokeText(p.txt,p.x,p.y-p.t*40);ctx.fillStyle=p.col;ctx.fillText(p.txt,p.x,p.y-p.t*40);}
+ ctx.globalAlpha=1;
+ ctx.fillStyle='rgba(255,255,255,.9)';
+ for(const f of flakes){ ctx.beginPath();ctx.arc(f.x*W,f.y*H,f.r,0,7);ctx.fill(); ctx.strokeStyle='rgba(150,190,230,.5)';ctx.lineWidth=.6;ctx.stroke(); }
+ ctx.restore();
+}
+function loop(now){
+ requestAnimationFrame(loop); // 먼저 예약해 두면 한 프레임 오류로 게임이 멈추지 않음
+ const dt=Math.min(.033,(now-last)/1000); last=now;
+ if(run) update(dt);
+ for(const f of flakes){ f.y-=(run?speed:60)/H*dt*f.s*.6; f.x+=Math.sin(now/900+f.r)*.0006; if(f.y<0){f.y=1;f.x=Math.random();} }
+ draw();
+}
+function start(){
+ reset(); hud(); run=true; $('s-ov').hidden=true; $('s-start').blur();
+ beep(440,.1,'triangle');
+}
+function end(){
+ run=false; keyL=keyR=btnL=btnR=false;
+ const s=score(), nb=s>best;
+ if(nb){ best=s; store.set('snow-best',best); }
+ $('s-best').textContent=best;
+ $('s-ovT').textContent = nb ? '신기록!' : '넘어졌어요!';
+ $('s-ovP').textContent = `${Math.floor(dist/12)}m 내려가서 ${s}점.` + (nb?'':` 최고 기록은 ${best}점이에요.`);
+ $('s-start').textContent='다시 하기';
+ $('s-ov').hidden=false; $('s-start').focus();
+ beep(nb?660:200,.4,'triangle',.08);
+}
+$('s-start').addEventListener('click',start);
+const hold=(id,on,off)=>{const b=$(id);
+ b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);b.classList.add('on');on();});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{b.classList.remove('on');off();}));};
+hold('s-l',()=>btnL=true,()=>btnL=false);
+hold('s-r',()=>btnR=true,()=>btnR=false);
+hold('s-j',()=>jump(430),()=>{});
+// 캔버스 터치: 왼쪽/오른쪽 반 누르기
+slope.addEventListener('pointerdown',e=>{ if(!run||e.target!==cv) return; const r=cv.getBoundingClientRect();
+ if(e.clientX-r.left<r.width/2) btnL=true; else btnR=true; });
+['pointerup','pointercancel','pointerleave'].forEach(ev=>slope.addEventListener(ev,()=>{ if(!$('s-l').classList.contains('on')) btnL=false; if(!$('s-r').classList.contains('on')) btnR=false; }));
+function key(e,down){
+ const k=e.key;
+ if(k==='ArrowLeft'||k==='a'||k==='A'){keyL=down;e.preventDefault();}
+ else if(k==='ArrowRight'||k==='d'||k==='D'){keyR=down;e.preventDefault();}
+ else if(down&&run&&(k===' '||k==='ArrowUp'||k==='w'||k==='W')){ e.preventDefault(); if(!e.repeat) jump(430); }
+}
+document.addEventListener('keydown',e=>key(e,true));
+document.addEventListener('keyup',e=>key(e,false));
+
+size(); reset(); hud();
+last=performance.now();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
